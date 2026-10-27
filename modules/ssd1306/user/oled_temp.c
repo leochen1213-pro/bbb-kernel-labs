@@ -4,10 +4,10 @@
  *
  * Glue between two independent drivers, entirely in user space:
  *   read : /sys/class/hwmon/hwmonN/temp1_input   (LM75 hwmon driver)
- *   write: /dev/oled, 512 bytes per frame        (OLED misc driver)
+ *   write: /dev/oled0, 512 bytes per frame       (OLED misc driver)
  *
  * Usage:
- *   oled_temp                 # hwmon name "lm75", output /dev/oled
+ *   oled_temp                 # hwmon name "lm75", output /dev/oled0
  *   oled_temp -n my_lm75      # if your driver registers another hwmon name
  *   oled_temp -d /dev/xxx     # another OLED node
  *   oled_temp -f FILE         # read millidegrees from FILE instead (testing)
@@ -187,7 +187,7 @@ static void print_ascii(void)
 
 int main(int argc, char *argv[])
 {
-	const char *name = "lm75", *dev = "/dev/oled";
+	const char *name = "lm75", *dev = "/dev/oled0";
 	char temp_path[512];
 	int ascii = 0, once = 0, fd = -1, opt;
 
