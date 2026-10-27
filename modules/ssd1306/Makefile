@@ -6,7 +6,7 @@
 #   make clean
 ifneq ($(KERNELRELEASE),)
 # Kbuild pass (invoked from the kernel tree): only the module lives here
-obj-m := ssd1306.o ssd1306_lock.o   # ssd1306_lock: locking experiments only
+obj-m := ssd1306.o    # ssd1306_lock: locking experiments only
 else
 KDIR          ?= $(HOME)/linux-kernel-bbb-labs/src/linux
 ARCH          ?= arm
@@ -25,7 +25,7 @@ user:
 	$(MAKE) -C user CROSS_COMPILE=$(CROSS_COMPILE)
 
 deploy: all
-	scp -O ssd1306.ko ssd1306_lock.ko user/oled_temp $(BOARD):$(BOARD_DIR)/
+	scp -O ssd1306.ko user/oled_temp $(BOARD):$(BOARD_DIR)/
 
 clean:
 	$(KMAKE) clean
