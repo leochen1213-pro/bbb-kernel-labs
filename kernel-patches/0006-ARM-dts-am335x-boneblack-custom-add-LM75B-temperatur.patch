@@ -1,8 +1,8 @@
 From aa3c91e36c353225e65df9764931a5e5d83802fa Mon Sep 17 00:00:00 2001
 From: Leo <leochen1213@gmail.com>
 Date: Wed, 7 Oct 2026 17:18:48 +0800
-Subject: [PATCH] ARM: dts: am335x-boneblack-custom: add LM75B temperature
- sensor on I2C1
+Subject: [PATCH 06/15] ARM: dts: am335x-boneblack-custom: add LM75B
+ temperature sensor on I2C1
 
 Describe the NXP LM75B digital temperature sensor wired to the I2C1
 bus (P9_17 SCL, P9_18 SDA). Its A2..A0 address pins are tied low on the

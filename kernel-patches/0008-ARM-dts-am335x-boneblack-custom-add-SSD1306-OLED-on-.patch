@@ -1,7 +1,8 @@
 From 4fc365f18a75d5ccecc587a67a5c3e629c734501 Mon Sep 17 00:00:00 2001
 From: Leo <leochen1213@gmail.com>
 Date: Tue, 13 Oct 2026 16:06:12 +0800
-Subject: [PATCH] ARM: dts: am335x-boneblack-custom: add SSD1306 OLED on I2C1
+Subject: [PATCH 08/15] ARM: dts: am335x-boneblack-custom: add SSD1306 OLED on
+ I2C1
 
 ---
  .../arm/boot/dts/ti/omap/am335x-boneblack-custom.dts | 12 +++++++++++-

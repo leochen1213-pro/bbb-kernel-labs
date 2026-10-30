@@ -1,7 +1,7 @@
 From 00a7cf06db4dc59f2966f01644a5dad466379864 Mon Sep 17 00:00:00 2001
 From: Leo <leochen1213@gmail.com>
 Date: Sun, 11 Oct 2026 20:27:11 +0800
-Subject: [PATCH] ARM: dts: am335x-boneblack-custom: wire LM75B OS pin to
+Subject: [PATCH 07/15] ARM: dts: am335x-boneblack-custom: wire LM75B OS pin to
  gpio1_28
 
 Route the LM75B OS output (open-drain, active low) to P9_12 and

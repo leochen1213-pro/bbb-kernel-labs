@@ -1,0 +1,43 @@
+From 66c8cc304279bbddde27313d013d90775cfb8a84 Mon Sep 17 00:00:00 2001
+From: Leo <leochen1213@gmail.com>
+Date: Fri, 30 Oct 2026 10:26:41 +0800
+Subject: [PATCH 14/15] ARM: dts: am335x-boneblack-custom: add 128x64 SSD1306
+ OLED on I2C2
+
+Describe a 0.96" 128x64 SSD1306 OLED on I2C2 (P9_19 SCL, P9_20 SDA)
+for the ADXL345 display app. It sits on a separate bus from the
+0.91" 128x32 OLED on I2C1 so both can keep the default address 0x3c.
+
+Raise I2C2 to 400 kHz: a full 1024-byte frame takes ~25-30 ms
+instead of >100 ms at 100 kHz.
+
+solomon,height follows the upstream ssd130x binding; the leo,ssd1306
+driver defaults to 32 when the property is absent.
+---
+ arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts b/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
+index a3e701c1c342..723239ae3963 100644
+--- a/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
++++ b/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
+@@ -67,6 +67,16 @@ accelerometer@53 {
+ 	};
+ };
+ 
++&i2c2 {
++	clock-frequency = <400000>;
++
++	oled@3c {
++		compatible = "leo,ssd1306";
++		reg = <0x3c>;
++		solomon,height = <64>;
++	};
++};
++
+ 
+ 
+ 
+-- 
+2.43.0
+

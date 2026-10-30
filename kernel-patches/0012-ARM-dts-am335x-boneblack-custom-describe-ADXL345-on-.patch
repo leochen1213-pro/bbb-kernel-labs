@@ -1,0 +1,39 @@
+From 96335e85a51bf45debb1614810f3056915dd9349 Mon Sep 17 00:00:00 2001
+From: Leo <leochen1213@gmail.com>
+Date: Fri, 23 Oct 2026 15:38:55 +0800
+Subject: [PATCH 12/15] ARM: dts: am335x-boneblack-custom: describe ADXL345 on
+ I2C1 too (disabled)
+
+Add the ADXL345 to the I2C1 node at 0x53 with status = "disabled",
+next to the active SPI1 node. Modules that tie SDO to GND can only do
+I2C; swap the two status properties to move the sensor between buses.
+
+Signed-off-by: Leo <leochen1213@gmail.com>
+---
+ arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts b/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
+index 91d20f72ef78..f0ce9a1cfe27 100644
+--- a/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
++++ b/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
+@@ -55,6 +55,16 @@ joystick@52 {
+ 		compatible = "nintendo,nunchuk";
+ 		reg = <0x52>;
+ 	};
++
++	accelerometer@53 {
++		status = "disabled";	/* swap with the SPI1 node to use I2C */
++		compatible = "adi,adxl345";
++		reg = <0x53>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&adxl345_int_pins>;
++		interrupt-parent = <&gpio1>;
++		interrupts = <17 IRQ_TYPE_LEVEL_HIGH>;
++	};
+ };
+ 
+ 
+-- 
+2.43.0
+

@@ -1,0 +1,30 @@
+From a6181403fc8bc5414e3b704b240735c57b39e5f3 Mon Sep 17 00:00:00 2001
+From: Leo <leochen1213@gmail.com>
+Date: Fri, 23 Oct 2026 15:48:20 +0800
+Subject: [PATCH 13/15] ARM: dts: am335x-boneblack-custom: bind the SPI1
+ ADXL345 to leo,adxl345
+
+Use the compatible of the out-of-tree driver written in the labs, so
+the upstream adxl345_spi driver no longer binds to this device.
+
+Signed-off-by: Leo <leochen1213@gmail.com>
+---
+ arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts b/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
+index f0ce9a1cfe27..a3e701c1c342 100644
+--- a/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
++++ b/arch/arm/boot/dts/ti/omap/am335x-boneblack-custom.dts
+@@ -139,7 +139,7 @@ &spi1 {
+ 	status = "okay";
+ 
+ 	accelerometer@0 {
+-		compatible = "adi,adxl345";
++		compatible = "leo,adxl345";
+ 		reg = <0>;
+ 		spi-max-frequency = <5000000>;
+ 		spi-cpol;
+-- 
+2.43.0
+

@@ -1,7 +1,7 @@
 From d923f63f3720ce37bbee0ed08367e8f65b3cba1b Mon Sep 17 00:00:00 2001
 From: Leo <leochen1213@gmail.com>
 Date: Thu, 1 Oct 2026 19:38:12 +0800
-Subject: [PATCH 2/3] dt-bindings: misc: add Nintendo Wii Nunchuk
+Subject: [PATCH 02/15] dt-bindings: misc: add Nintendo Wii Nunchuk
 
 ---
  .../bindings/misc/nintendo,nunchuk.yaml       | 44 +++++++++++++++++++

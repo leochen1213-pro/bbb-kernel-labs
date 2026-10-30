@@ -1,0 +1,25 @@
+From 310696210ca280914f0d96f81dc690c5a581a8ae Mon Sep 17 00:00:00 2001
+From: Leo <leochen1213@gmail.com>
+Date: Thu, 1 Oct 2026 20:03:09 +0800
+Subject: [PATCH 04/15] ARM: configs: bbb_defconfig: enable built-in joydev
+
+---
+ arch/arm/configs/bbb_defconfig | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm/configs/bbb_defconfig b/arch/arm/configs/bbb_defconfig
+index f1dda27f970a..cd96f077ec3e 100644
+--- a/arch/arm/configs/bbb_defconfig
++++ b/arch/arm/configs/bbb_defconfig
+@@ -364,7 +364,7 @@ CONFIG_WL18XX=m
+ CONFIG_WLCORE_SPI=m
+ CONFIG_WLCORE_SDIO=m
+ CONFIG_INPUT_MOUSEDEV=m
+-CONFIG_INPUT_JOYDEV=m
++CONFIG_INPUT_JOYDEV=y
+ CONFIG_INPUT_EVDEV=y
+ CONFIG_KEYBOARD_ATKBD=m
+ CONFIG_KEYBOARD_GPIO=m
+-- 
+2.43.0
+

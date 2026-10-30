@@ -1,7 +1,7 @@
 From 58791e4baee9c9f3635fb829ebc1c2e0e07842a1 Mon Sep 17 00:00:00 2001
 From: Leo <leochen1213@gmail.com>
 Date: Thu, 1 Oct 2026 19:39:24 +0800
-Subject: [PATCH 3/3] ARM: dts: am335x-boneblack-custom: add custom BBB board
+Subject: [PATCH 03/15] ARM: dts: am335x-boneblack-custom: add custom BBB board
  with Nunchuk on I2C1
 
 ---
