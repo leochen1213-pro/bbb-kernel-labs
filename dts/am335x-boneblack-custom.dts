@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-2.0
+#include <dt-bindings/interrupt-controller/irq.h>
+#include "am335x-boneblack.dts"
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	model = "BeagleBone Black - Leo custom";
+
+	leds {
+		led5 {
+			linux,default-trigger = "timer";
+		};
+	};
+};
+
+&am33xx_pinmux {
+	i2c1_pins: i2c1-pins {
+		pinctrl-single,pins = < 
+			/* spi0_d1.i2c1_sda */
+			AM33XX_PADCONF(AM335X_PIN_SPI0_D1, PIN_INPUT_PULLUP, MUX_MODE2)
+			/* spi0_cs0.i2c1_scl */
+			AM33XX_PADCONF(AM335X_PIN_SPI0_CS0, PIN_INPUT_PULLUP, MUX_MODE2)
+		>;
+	};
+
+	lm75_os_pins: lm75-os-pins {
+		pinctrl-single,pins = <
+			/* P9_12: gpmc_ben1.gpio1_28, LM75 OS (open-drain, active low) */
+			AM33XX_PADCONF(AM335X_PIN_GPMC_BEN1, PIN_INPUT_PULLUP, MUX_MODE7)
+		>;
+	};
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_pins>;
+	status = "okay";
+	clock-frequency = <100000>;
+	
+	oled@3c {
+		compatible = "leo,ssd1306";
+		reg = <0x3c>;
+	};
+	
+	temperature-sensor@48 {
+		compatible = "national,lm75b";
+		reg = <0x48>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lm75_os_pins>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <28 IRQ_TYPE_LEVEL_LOW>;
+	};
+
+	joystick@52 {
+		compatible = "nintendo,nunchuk";
+		reg = <0x52>;
+	};
+
+	accelerometer@53 {
+		status = "disabled";	/* swap with the SPI1 node to use I2C */
+		compatible = "adi,adxl345";
+		reg = <0x53>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&adxl345_int_pins>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <17 IRQ_TYPE_LEVEL_HIGH>;
+	};
+};
+
+&i2c2 {
+	clock-frequency = <400000>;
+
+	oled@3c {
+		compatible = "leo,ssd1306";
+		reg = <0x3c>;
+		solomon,height = <64>;
+	};
+};
+
+
+
+
+
+&am33xx_pinmux {
+	/* Pins 21 (TX) and 22 (RX) of connector P9 */
+	uart2_pins: uart2-pins {
+		pinctrl-single,pins = <
+			/* (A17) spi0_sclk.uart2_rxd */
+			AM33XX_PADCONF(AM335X_PIN_SPI0_SCLK, PIN_INPUT_PULLUP, MUX_MODE1)
+			/* (B17) spi0_d0.uart2_txd */
+			AM33XX_PADCONF(AM335X_PIN_SPI0_D0, PIN_OUTPUT, MUX_MODE1)
+		>;
+	};
+
+	/* Pins 11 (RX) and 13 (TX) of connector P9 */
+	uart4_pins: uart4-pins {
+		pinctrl-single,pins = <
+			/* (T17) gpmc_wait0.uart4_rxd */
+			AM33XX_PADCONF(AM335X_PIN_GPMC_WAIT0, PIN_INPUT_PULLUP, MUX_MODE6)
+			/* (U17) gpmc_wpn.uart4_txd */
+			AM33XX_PADCONF(AM335X_PIN_GPMC_WPN, PIN_OUTPUT, MUX_MODE6)
+		>;
+	};
+};
+
+&uart2 {
+	compatible = "bootlin,serial";
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart2_pins>;
+};
+
+&uart4 {
+	compatible = "bootlin,serial";
+	status = "okay";
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart4_pins>;
+};
+
+/* HDMI audio is not used: free the McASP0 pads (P9_28-31) for SPI1 */
+&mcasp0 {
+	status = "disabled";
+};
+
+&{/sound} {
+	status = "disabled";
+};
+
+&am33xx_pinmux {
+	spi1_pins: spi1-pins {
+		pinctrl-single,pins = <
+			AM33XX_PADCONF(AM335X_PIN_MCASP0_ACLKX, PIN_INPUT, MUX_MODE3)	/* P9_31 sclk, input too */
+			AM33XX_PADCONF(AM335X_PIN_MCASP0_FSX, PIN_INPUT, MUX_MODE3)	/* P9_29 d0 = MISO */
+			AM33XX_PADCONF(AM335X_PIN_MCASP0_AXR0, PIN_OUTPUT, MUX_MODE3)	/* P9_30 d1 = MOSI */
+			AM33XX_PADCONF(AM335X_PIN_MCASP0_AHCLKR, PIN_OUTPUT, MUX_MODE3)	/* P9_28 cs0 */
+		>;
+	};
+
+	adxl345_int_pins: adxl345-int-pins {
+		pinctrl-single,pins = <
+			AM33XX_PADCONF(AM335X_PIN_GPMC_A1, PIN_INPUT_PULLDOWN, MUX_MODE7)	/* P9_23 gpio1_17 */
+		>;
+	};
+};
+
+&spi1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi1_pins>;
+	status = "okay";
+
+	accelerometer@0 {
+		compatible = "leo,adxl345";
+		reg = <0>;
+		spi-max-frequency = <5000000>;
+		spi-cpol;
+		spi-cpha;
+		pinctrl-names = "default";
+		pinctrl-0 = <&adxl345_int_pins>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <17 IRQ_TYPE_LEVEL_HIGH>;
+	};
+};
