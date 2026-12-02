@@ -35,7 +35,7 @@
 
 | Module | Topic |
 |---|---|
-| `hello`, `hello_param` | Writing modules, module parameters |
+| `hello`, `hello_param`, `hello_version` | Writing modules, module parameters |
 | `nunchuk` | I2C driver + input subsystem (Wii Nunchuk) |
 | `serial-iomem` | Platform driver, I/O memory (UART2) |
 | `serial-misc` | Misc device |
