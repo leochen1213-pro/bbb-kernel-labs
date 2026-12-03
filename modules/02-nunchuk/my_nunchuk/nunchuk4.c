@@ -73,18 +73,18 @@ static int nunchuk_probe(struct i2c_client *client)
 		return ret;
 	}
 
-	input = devm_input_allocate_device(&client->dev);
+	input = devm_input_allocate_device(&client->dev); /* ① 配置 */
 	if (!input)
 		return -ENOMEM;
 
-	input->name = "Wii Nunchuk";
+	input->name = "Wii Nunchuk";	/* ② 基本資訊 */
 	input->id.bustype = BUS_I2C;
 
-	set_bit(EV_KEY, input->evbit);
+	set_bit(EV_KEY, input->evbit);	/* ③ 宣告能力 */
 	set_bit(BTN_C, input->keybit);
 	set_bit(BTN_Z, input->keybit);
 
-	ret = input_register_device(input);
+	ret = input_register_device(input); /* ④ 註冊: framework 結構要在初始化裝置之後才註冊 */
 	if (ret) {
 		dev_err(&client->dev, "failed to register input device: %d\n", ret);
 		return ret;
