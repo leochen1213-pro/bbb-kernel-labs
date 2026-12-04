@@ -98,7 +98,7 @@ static ssize_t serial_write(struct file *file, const char __user *buf,
  * .owner = THIS_MODULE is deliberately MISSING for now (refcount experiment in M3).
  */
 static const struct file_operations serial_fops = {
-	.owner = THIS_MODULE
+	.owner = THIS_MODULE,
 	.read = serial_read,
 	.write = serial_write,
 };
