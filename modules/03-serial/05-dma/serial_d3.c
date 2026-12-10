@@ -221,17 +221,7 @@ static int serial_init_dma(struct serial_dev *serial)
 		goto err_unmap;
 	}
 
-	/*
-	 * NEW (D3): prepare the UART side.
-	 * The DMA controller only moves a byte when the UART asserts its TX
-	 * DMA request line. UART_OMAP_SCR (offset 0x40):
-	 *   bit 0     DMAMODECTL = 1 : DMA mode chosen by SCR[2:1], not FCR[3]
-	 *   bits 2:1  DMAMODE2   = 3 : DMA mode 3 = TX DMA request only
-	 *   bit 6     TXTRIGGRANU1   : TX trigger granularity 1 byte -> request
-	 *                              as soon as there is room for one byte
-	 * No lock needed: still in probe(), no device file yet, the IRQ
-	 * handler never touches SCR.
-	 */
+	/* NEW (D3): prepare the UART side. */
 	reg_write(serial, OMAP_UART_SCR_DMAMODE_CTL3 | OMAP_UART_SCR_TX_TRIG_GRANU1,
 		  UART_OMAP_SCR);
 

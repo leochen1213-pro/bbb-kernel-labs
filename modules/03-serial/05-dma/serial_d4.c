@@ -54,13 +54,7 @@ struct serial_dev {
 	struct dma_chan *txchan;
 	dma_addr_t fifo_dma_addr;
 
-	/*
-	 * NEW (D4):
-	 *   txongoing  : one DMA write at a time (tx_buf and txchan are
-	 *                shared); protected by lock, but the lock is NOT
-	 *                held during the transfer (we sleep while waiting)
-	 *   txcomplete : signalled by the DMA completion callback
-	 */
+	/* NEW (D4): txongoing = one DMA write at a time, txcomplete = DMA callback */
 	bool txongoing;
 	struct completion txcomplete;
 };
@@ -177,11 +171,7 @@ static long serial_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	return 0;
 }
 
-/*
- * NEW (D4): wait until the UART has sent everything.
- * DMA completion only means the last byte was written into THR, not
- * that it left the wire. Same lock discipline as serial_write_char().
- */
+/* NEW (D4): wait until the UART has sent everything. */
 static void serial_wait_tx_empty(struct serial_dev *serial)
 {
 	unsigned long flags;
@@ -197,11 +187,7 @@ static void serial_wait_tx_empty(struct serial_dev *serial)
 	}
 }
 
-/*
- * NEW (D4): DMA completion callback.
- * Called by the dmaengine driver (EDMA) from its completion path, in
- * atomic context (tasklet): only wake up the writer, never sleep here.
- */
+/* NEW (D4): DMA completion callback. */
 static void serial_dma_tx_callback(void *param)
 {
 	struct serial_dev *serial = param;
@@ -209,20 +195,7 @@ static void serial_dma_tx_callback(void *param)
 	complete(&serial->txcomplete);
 }
 
-/*
- * NEW (D4): write() with DMA.
- *  1. txongoing flag: refuse a second concurrent writer with -EBUSY
- *  2. copy_from_user() into the tx_buf bounce buffer (max 16 bytes)
- *  3. OMAP UART quirk: the first byte must be written by the CPU
- *  4. dma_map_single(): CPU cache cleaned, buffer now owned by the device
- *  5. prep (tx_buf + 1, len - 1) -> callback -> submit -> issue_pending
- *  6. sleep in wait_for_completion until the DMA callback
- *  7. dma_unmap_single(): buffer back to the CPU
- *  8. wait for THRE, account txcount, clear txongoing
- * Returns the number of bytes consumed (<= 16): a short write, user
- * space calls write() again for the rest. No '\n' -> "\n\r" conversion:
- * the DMA copies the bytes as they are.
- */
+/* NEW (D4): write() with DMA. */
 static ssize_t serial_write_dma(struct file *file, const char __user *buf,
 				size_t sz, loff_t *ppos)
 {
@@ -292,11 +265,7 @@ static ssize_t serial_write_dma(struct file *file, const char __user *buf,
 	dma_async_issue_pending(serial->txchan);	/* DMA controller side: start */
 	serial_write_char(serial, first);		/* UART side: kick the TX DMA requests */
 
-	/*
-	 * NEW (D4) 6: sleep until the callback. Timeout instead of waiting
-	 * forever: if the UART never requests data, stop the channel cleanly
-	 * before unmapping the buffer it may still use.
-	 */
+	/* NEW (D4) 6: sleep until the callback (with timeout) */
 	if (!wait_for_completion_timeout(&serial->txcomplete, msecs_to_jiffies(1000))) {
 		dev_err(serial->dev, "TX DMA timeout\n");
 		dmaengine_terminate_sync(serial->txchan);

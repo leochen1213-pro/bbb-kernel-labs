@@ -1,21 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
  * DMA lab review - D1: prepare the driver
- *  - save dev and res in serial_dev, add the tx_buf bounce buffer
- *  - serial_write -> serial_write_pio, serial_fops -> serial_fops_pio
- *  - new serial_write_dma (calls PIO for now) + serial_fops_dma (default)
- *  - serial_init_dma()/serial_cleanup_dma() skeletons, -ENODEV -> PIO
- * Based on the locking review L1. Lines marked "NEW (D1)" are new.
- *
- * (L1 notes) One spinlock protects:
- *   - the RX circular buffer (rx_buf, buf_rd, buf_wr), shared by the IRQ
- *     handler and read()
- *   - the UART registers (and txcount), touched by write(), ioctl() and
- *     the IRQ handler
- *
- * Based on the interrupts review I3. Lines marked "NEW (L1)" are new.
- * Also folded in from I4 experiment A: a full buffer is detected and
- * the NEW character is dropped (never wrap into an "empty" buffer).
+ * Lines marked "NEW (D1)" are new in this step.
  */
 #include <linux/init.h>
 #include <linux/module.h>
@@ -30,7 +16,7 @@
 #include <linux/uaccess.h>
 #include <linux/interrupt.h>
 #include <linux/wait.h>
-#include <linux/spinlock.h>		/* NEW (L1): spinlock_t, spin_lock*() */
+#include <linux/spinlock.h>
 
 #define SERIAL_BAUD	115200
 #define SERIAL_BUFSIZE	16
@@ -42,11 +28,6 @@ struct serial_dev {
 	void __iomem *regs;
 	struct miscdevice miscdev;
 
-	/*
-	 * NEW (L1): protects everything below it, AND every access to the
-	 * UART registers after probe(). Taken from process context
-	 * (read/write/ioctl) and from hard IRQ context (serial_irq).
-	 */
 	spinlock_t lock;
 
 	unsigned int txcount;
@@ -55,17 +36,12 @@ struct serial_dev {
 	unsigned int buf_wr;
 
 	unsigned int irq_count;
-	unsigned int sw_overflow;	/* NEW (L1): buffer full, new char dropped */
-	unsigned int hw_overrun;	/* NEW (L1): LSR.OE seen */
+	unsigned int sw_overflow;
+	unsigned int hw_overrun;
 
-	wait_queue_head_t wait;		/* has its own internal lock */
+	wait_queue_head_t wait;
 
-	/*
-	 * NEW (D1): needed outside probe() by the DMA code
-	 *   dev    : struct device for dma_request_chan() / dma_map_*()
-	 *   res    : MMIO physical address of the UART (TX FIFO for DMA)
-	 *   tx_buf : bounce buffer, user data is copied here before DMA
-	 */
+	/* NEW (D1): needed outside probe() by the DMA code */
 	struct device *dev;
 	struct resource *res;
 	char tx_buf[SERIAL_BUFSIZE];
@@ -81,19 +57,6 @@ static void reg_write(struct serial_dev *serial, u32 val, unsigned int reg)
 	writel(val, serial->regs + reg * 4);
 }
 
-/*
- * NEW (L1): send one char, register access under the lock.
- *
- * Process context, but the IRQ handler takes the same lock
- * -> spin_lock_irqsave(): with local IRQs still enabled, the handler
- * could interrupt us while we hold the lock and spin on it forever
- * (deadlock on a single CPU).
- *
- * The lock is NOT held while waiting for THRE: holding it would keep
- * local IRQs off for up to one character time (87 us), long enough to
- * make the receiving UART overrun (I4 experiment C). So: check and
- * write atomically, otherwise release, relax, retry.
- */
 static void serial_write_char(struct serial_dev *serial, char c)
 {
 	unsigned long flags;
@@ -111,33 +74,24 @@ static void serial_write_char(struct serial_dev *serial, char c)
 	}
 }
 
-/*
- * read(): one character per call.
- * NEW (L1):
- *  - wait_event_interruptible() is called WITHOUT the lock (it sleeps).
- *    Its condition is only a hint; it is re-checked under the lock,
- *    because another reader may have taken the char in between.
- *  - put_user() is called AFTER unlocking: it may fault and sleep.
- */
 static ssize_t serial_read(struct file *file, char __user *buf,
 			   size_t sz, loff_t *ppos)
 {
 	struct miscdevice *miscdev = file->private_data;
 	struct serial_dev *serial = container_of(miscdev, struct serial_dev, miscdev);
-	unsigned long flags;		/* NEW (L1) */
+	unsigned long flags;
 	char c;
 
 	if (sz == 0)
 		return 0;
 
-retry:					/* NEW (L1) */
+retry:
 	if (wait_event_interruptible(serial->wait,
 				     serial->buf_rd != serial->buf_wr))
 		return -ERESTARTSYS;
 
-	spin_lock_irqsave(&serial->lock, flags);		/* NEW (L1) */
+	spin_lock_irqsave(&serial->lock, flags);
 
-	/* NEW (L1): check-then-act must be atomic: re-check under the lock */
 	if (serial->buf_rd == serial->buf_wr) {
 		spin_unlock_irqrestore(&serial->lock, flags);
 		goto retry;
@@ -148,20 +102,14 @@ retry:					/* NEW (L1) */
 	if (serial->buf_rd >= SERIAL_BUFSIZE)
 		serial->buf_rd = 0;
 
-	spin_unlock_irqrestore(&serial->lock, flags);		/* NEW (L1) */
+	spin_unlock_irqrestore(&serial->lock, flags);
 
-	if (put_user(c, buf))		/* outside the lock: may sleep */
+	if (put_user(c, buf))
 		return -EFAULT;
 
 	return 1;
 }
 
-/*
- * write(): two writers at the same time are allowed. Each character is
- * sent atomically (serial_write_char), so the UART never gets confused,
- * but the two strings may be interleaved on the wire.
- * get_user() stays outside the lock (may sleep).
- */
 static ssize_t serial_write_pio(struct file *file, const char __user *buf,
 				size_t sz, loff_t *ppos)	/* NEW (D1): renamed from serial_write */
 {
@@ -183,17 +131,13 @@ static ssize_t serial_write_pio(struct file *file, const char __user *buf,
 	return sz;
 }
 
-/*
- * NEW (L1): txcount is also written by serial_write_char() under the lock.
- * GET: take a snapshot under the lock, copy to user space after unlocking.
- */
 static long serial_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
 	struct miscdevice *miscdev = file->private_data;
 	struct serial_dev *serial = container_of(miscdev, struct serial_dev, miscdev);
 	unsigned int __user *argp = (unsigned int __user *)arg;
-	unsigned long flags;		/* NEW (L1) */
-	unsigned int count;		/* NEW (L1) */
+	unsigned long flags;
+	unsigned int count;
 
 	switch (cmd) {
 	case SERIAL_RESET_COUNTER:
@@ -215,23 +159,14 @@ static long serial_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	return 0;
 }
 
-/*
- * NEW (D1): DMA write path, placeholder for now.
- * D4 will replace the body with the real dmaengine transfer. In D1 it
- * simply calls the PIO path, so behaviour is unchanged and we can check
- * that the fops switching and the init/cleanup plumbing work.
- */
+/* NEW (D1): DMA write path, placeholder for now. */
 static ssize_t serial_write_dma(struct file *file, const char __user *buf,
 				size_t sz, loff_t *ppos)
 {
 	return serial_write_pio(file, buf, sz, ppos);
 }
 
-/*
- * NEW (D1): two sets of file operations, identical except .write.
- * probe() picks one per device: DMA if serial_init_dma() succeeded,
- * PIO if no DMA channel is available (-ENODEV).
- */
+/* NEW (D1): two sets of file operations, identical except .write. */
 static const struct file_operations serial_fops_pio = {	/* NEW (D1): renamed from serial_fops */
 	.owner = THIS_MODULE,
 	.read = serial_read,
@@ -246,16 +181,7 @@ static const struct file_operations serial_fops_dma = {	/* NEW (D1) */
 	.unlocked_ioctl = serial_ioctl,
 };
 
-/*
- * NEW (D1): DMA setup / teardown helpers (empty for now, filled in D2).
- *
- * serial_init_dma(): called right before misc_register().
- *   0       -> DMA usable, use serial_fops_dma
- *   -ENODEV -> no DMA channel for this UART, fall back to serial_fops_pio
- *   other   -> real error, probe() fails
- * serial_cleanup_dma(): called from the probe() error path and remove();
- *   must be safe to call even when init failed or DMA is not used.
- */
+/* NEW (D1): DMA setup / teardown helpers (empty for now, filled in D2). */
 static int serial_init_dma(struct serial_dev *serial)
 {
 	return 0;
@@ -265,13 +191,6 @@ static void serial_cleanup_dma(struct serial_dev *serial)
 {
 }
 
-/*
- * IRQ handler.
- * NEW (L1): hard IRQ context, local IRQs are already disabled
- * -> plain spin_lock() is enough (irqsave would be harmless but useless).
- * wake_up() after unlocking: the reader does not spin on our lock
- * right after being woken.
- */
 static irqreturn_t serial_irq(int irq, void *dev_id)
 {
 	struct serial_dev *serial = dev_id;
@@ -279,31 +198,29 @@ static irqreturn_t serial_irq(int irq, void *dev_id)
 	u32 lsr;
 	char c;
 
-	spin_lock(&serial->lock);		/* NEW (L1) */
+	spin_lock(&serial->lock);
 
 	serial->irq_count++;
 
-	/* Drain everything received (with FIFOs off: at most one char) */
 	while ((lsr = reg_read(serial, UART_LSR)) & UART_LSR_DR) {
 		if (lsr & UART_LSR_OE)
 			serial->hw_overrun++;
 
-		c = reg_read(serial, UART_RX);		/* ack */
+		c = reg_read(serial, UART_RX);
 
-		/* NEW (L1), from I4-A: never wrap into an "empty" buffer */
 		next = serial->buf_wr + 1;
 		if (next >= SERIAL_BUFSIZE)
 			next = 0;
 		if (next == serial->buf_rd) {
 			serial->sw_overflow++;
-			continue;			/* drop the new char */
+			continue;
 		}
 
 		serial->rx_buf[serial->buf_wr] = c;
 		serial->buf_wr = next;
 	}
 
-	spin_unlock(&serial->lock);		/* NEW (L1) */
+	spin_unlock(&serial->lock);
 
 	wake_up(&serial->wait);
 
@@ -330,9 +247,8 @@ static int serial_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, serial);
 
-	/* Everything the handler uses must be ready before request_irq() */
 	init_waitqueue_head(&serial->wait);
-	spin_lock_init(&serial->lock);		/* NEW (L1) */
+	spin_lock_init(&serial->lock);
 
 	pm_runtime_enable(&pdev->dev);
 	ret = pm_runtime_resume_and_get(&pdev->dev);
@@ -347,10 +263,6 @@ static int serial_probe(struct platform_device *pdev)
 		goto err_pm;
 	}
 
-	/*
-	 * Register setup without the lock: the IRQ is not requested yet and
-	 * the device file does not exist yet, nobody else can touch the UART.
-	 */
 	baud_divisor = uartclk / 16 / SERIAL_BAUD;
 	reg_write(serial, 0x07, UART_OMAP_MDR1);
 	reg_write(serial, 0x00, UART_LCR);
@@ -393,10 +305,7 @@ static int serial_probe(struct platform_device *pdev)
 	}
 	serial->miscdev.parent = &pdev->dev;
 
-	/*
-	 * NEW (D1): set up DMA right before registering the device file,
-	 * then pick the file operations accordingly.
-	 */
+	/* NEW (D1): set up DMA right before misc_register(), then pick the fops */
 	ret = serial_init_dma(serial);
 	if (ret == -ENODEV) {
 		dev_info(&pdev->dev, "no DMA channel, falling back to PIO\n");
